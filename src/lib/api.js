@@ -29,7 +29,23 @@ class ApiService {
                         return null;
                     }
                 }
-                throw new Error(`HTTP error! status: ${response.status}`);
+
+                // Try to extract error message from response body
+                let errorMessage = `HTTP error! status: ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    if (errorData?.error) {
+                        errorMessage = errorData.error;
+                    } else if (errorData?.message) {
+                        errorMessage = errorData.message;
+                    }
+                } catch (e) {
+                    // If response is not JSON, use default error message
+                }
+
+                const error = new Error(errorMessage);
+                error.status = response.status;
+                throw error;
             }
 
             const data = await response.json();
@@ -610,7 +626,7 @@ class ApiService {
         if (!imageId || typeof imageId !== 'string') {
             throw new Error('Invalid image ID: image_id is required and must be a string');
         }
-        
+
         // MongoDB ObjectId must be exactly 24 hex characters
         const objectIdPattern = /^[0-9a-fA-F]{24}$/;
         if (!objectIdPattern.test(imageId)) {
