@@ -10,13 +10,14 @@ class ApiService {
 
     async request(endpoint, options = {}) {
         const url = `${this.baseURL}${endpoint}`;
-        const config = {
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers,
-            },
-            ...options,
-        };
+      const config = {
+    ...options,  // spread options FIRST
+    headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+    }
+};
+
         try {
             const response = await fetch(url, config);
 
