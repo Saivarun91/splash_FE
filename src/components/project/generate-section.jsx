@@ -12,22 +12,29 @@ export function GenerateSection({ project, collectionData, onGenerate, canEdit, 
     const [selectedModel, setSelectedModel] = useState(null)
     const { token } = useAuth()
     const { setIsGenerating } = useImageGeneration()
-    // Get the selected model from backend
+    // Get the selected model from backend (or reuse from props when available)
     useEffect(() => {
         const loadSelectedModel = async () => {
-            if (collectionData?.id) {
-                try {
-                    const response = await apiService.getAllModels(collectionData.id)
-                    if (response.success && response.selected_model) {
-                        setSelectedModel(response.selected_model.local || response.selected_model.cloud)
-                    }
-                } catch (err) {
-                    console.error('Error loading selected model:', err)
+            // Prefer collection data if it already includes the selected model
+            const existingModel = collectionData?.items?.[0]?.selected_model
+            if (existingModel) {
+                setSelectedModel(existingModel.local || existingModel.cloud || null)
+                return
+            }
+
+            if (!collectionData?.id || !token) return
+
+            try {
+                const response = await apiService.getAllModels(collectionData.id, token)
+                if (response?.success && response.selected_model) {
+                    setSelectedModel(response.selected_model.local || response.selected_model.cloud || null)
                 }
+            } catch (err) {
+                console.error('Error loading selected model:', err)
             }
         }
         loadSelectedModel()
-    }, [collectionData])
+    }, [collectionData, token])
 
     const handleGenerate = async () => {
         if (!collectionData?.id) {
@@ -42,7 +49,7 @@ export function GenerateSection({ project, collectionData, onGenerate, canEdit, 
         }
 
         if (!selectedModel) {
-            setError('No model selected. Please generate and save models in Step 2')
+            setError('No model selected. Please select a model in Step 3')
             return
         }
 
@@ -129,8 +136,8 @@ export function GenerateSection({ project, collectionData, onGenerate, canEdit, 
             {(!hasProducts || !hasModelSelected) && !error && (
                 <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                     <p className="text-yellow-700 text-sm">
-                        {!hasModelSelected && '⚠️ Please select a model (AI or Real) in Step 2'}
-                        {!hasProducts && hasModelSelected && '⚠️ Please upload product images in Step 3'}
+                        {!hasModelSelected && '⚠️ Please select a model (AI or Real) in Step 3'}
+                        {!hasProducts && hasModelSelected && '⚠️ Please upload product images in Step 4'}
                     </p>
                 </div>
             )}

@@ -279,7 +279,8 @@ export function WorkflowTab({ project }) {
                             const response = await apiService.selectModel(
                                 collectionData.id,
                                 selectedModel.type,
-                                selectedModel
+                                selectedModel,
+                                token
                             )
 
                             if (response.success) {

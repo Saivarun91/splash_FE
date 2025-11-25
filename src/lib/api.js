@@ -10,57 +10,43 @@ class ApiService {
 
     async request(endpoint, options = {}) {
         const url = `${this.baseURL}${endpoint}`;
-      const config = {
-    ...options,  // spread options FIRST
-    headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-    }
-};
-
+        const token = localStorage.getItem("token");
+    
+        const config = {
+            method: options.method || "GET",
+    
+            headers: {
+                "Content-Type": "application/json",
+                ...(token ? { Authorization: `Bearer ${token}` } : {}), 
+                ...(options.headers || {}),
+            },
+    
+            body: options.body ? JSON.stringify(options.body) : undefined,
+        };
+    
         try {
             const response = await fetch(url, config);
-
+    
             if (!response.ok) {
-                // Handle 401 errors gracefully (user might be logging out)
-                if (response.status === 401) {
-                    // Check if we're on login page or if token is already cleared
-                    if (typeof window !== 'undefined' && !localStorage.getItem('token')) {
-                        // Token already cleared, likely during logout - don't throw error
-                        return null;
-                    }
-                }
-
-                // Try to extract error message from response body
                 let errorMessage = `HTTP error! status: ${response.status}`;
+    
                 try {
                     const errorData = await response.json();
-                    if (errorData?.error) {
-                        errorMessage = errorData.error;
-                    } else if (errorData?.message) {
-                        errorMessage = errorData.message;
-                    }
-                } catch (e) {
-                    // If response is not JSON, use default error message
-                }
-
+                    errorMessage = errorData?.error || errorData?.message || errorMessage;
+                } catch {}
+    
                 const error = new Error(errorMessage);
                 error.status = response.status;
                 throw error;
             }
-
-            const data = await response.json();
-            return data;
+    
+            return await response.json();
         } catch (error) {
-            // Don't log 401 errors if token is already cleared (during logout)
-            if (error.message && error.message.includes('401') && typeof window !== 'undefined' && !localStorage.getItem('token')) {
-                return null;
-            }
-            console.error('API request failed:', error);
+            console.error("API request failed:", error);
             throw error;
         }
     }
-
+    
     // HTTP method shortcuts
     async get(endpoint, options = {}) {
         const { params, ...requestOptions } = options;
@@ -105,11 +91,16 @@ class ApiService {
 
     // User endpoints   
     async login(email, password) {
+        console.log('API URL', this.baseURL);
         return this.request('/api/login/', {
             method: 'POST',
+            headers: {
+                "Content-Type": "application/json",
+            },
             body: JSON.stringify({ email, password }),
-        })
+        });
     }
+
     async register(full_name, username, email, password) {
         console.log(full_name, username, email, password)
         return this.request('/api/register/', {
@@ -238,6 +229,20 @@ class ApiService {
         });
     }
 
+    async removeWorkflowImage(projectId, collectionId, imageId, category, token, cloudUrl = null) {
+        return this.request(`/probackendapp/api/projects/${projectId}/collections/${collectionId}/remove-workflow-image/`, {
+            method: 'DELETE',
+            body: JSON.stringify({
+                image_id: imageId,
+                cloud_url: cloudUrl,
+                category: category
+            }),
+            headers: {
+                'Authorization': `Bearer ${token || ''}`,
+            },
+        });
+    }
+
     async uploadWorkflowImage(projectId, collectionId, category, images, token) {
         const formData = new FormData();
         formData.append('category', category);
@@ -316,10 +321,12 @@ class ApiService {
 
     // AI Image Generation endpoints
     async generateAIImages(collectionId) {
-        return this.request(`/probackendapp/api/collections/${collectionId}/generate-images/`, {
-            method: 'POST',
-        });
+        return this.request(
+            `/probackendapp/api/collections/${collectionId}/generate-images/`,
+            { method: "POST" }
+        );
     }
+    
 
     async saveGeneratedImages(collectionId, selectedImages, token) {
         return this.request(`/probackendapp/api/collections/${collectionId}/save-images/`, {
@@ -387,7 +394,7 @@ class ApiService {
     }
 
     // Model Management endpoints
-    async uploadRealModels(collectionId, images) {
+    async uploadRealModels(collectionId, images, token) {
         const formData = new FormData();
         for (const image of images) {
             formData.append('images', image);
@@ -395,21 +402,32 @@ class ApiService {
 
         return fetch(`${this.baseURL}/probackendapp/api/collections/${collectionId}/upload-real-models/`, {
             method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token || ''}`,
+            },
             body: formData,
         }).then(response => response.json());
     }
 
-    async getAllModels(collectionId) {
-        return this.request(`/probackendapp/api/collections/${collectionId}/get-all-models/`);
+    async getAllModels(collectionId, token) {
+        return this.request(`/probackendapp/api/collections/${collectionId}/get-all-models/`, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${token || ''}`,
+            },
+        });
     }
 
-    async selectModel(collectionId, modelType, modelData) {
+    async selectModel(collectionId, modelType, modelData, token) {
         return this.request(`/probackendapp/api/collections/${collectionId}/select-model/`, {
             method: 'POST',
             body: JSON.stringify({
                 type: modelType,
                 model: modelData,
             }),
+            headers: {
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+            },
         });
     }
 
